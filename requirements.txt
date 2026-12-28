@@ -8,3 +8,4 @@ openpyxl
 pytesseract
 Pillow
 xlrd
+pdfplumber
