@@ -10,7 +10,7 @@ def run_demo_if_enabled(
     demo_source_folder,
     separate_batches_folder,
 ):
-    """Automatically process fictional documents in demo mode."""
+    """Automatically process demo documents into separate batches."""
 
     try:
         demo_enabled = st.secrets.get("DEMO_MODE", False)
@@ -20,14 +20,14 @@ def run_demo_if_enabled(
     if str(demo_enabled).lower() != "true":
         return
 
-    source_folder = Path(demo_source_folder)
     batches_folder = Path(separate_batches_folder)
-    batch_name = "DEMO BATCH"
-    destination_folder = batches_folder / batch_name
+    primary_source = Path(demo_source_folder)
 
-    if not source_folder.exists():
-        st.error(f"Demo source folder not found: {source_folder}")
-        return
+    # Each source folder gets its own destination batch.
+    sources = [
+        (primary_source, "DEMO BATCH"),
+        (primary_source.parent / "south", "south"),
+    ]
 
     supported_extensions = {
         ".pdf", ".txt", ".csv", ".docx", ".doc",
@@ -36,66 +36,100 @@ def run_demo_if_enabled(
         ".tiff", ".bmp", ".webp",
     }
 
-    all_files = sorted(
-        [
-            p for p in source_folder.rglob("*")
-            if p.is_file()
-            and p.suffix.lower() in supported_extensions
-            and not p.name.startswith("~$")
-        ],
-        key=lambda p: str(p).lower()
-    )
+    # Start only one batch per app run.
+    # A later rerun can start the next batch.
+    for source_folder, batch_name in sources:
 
-    pdf_files = [p for p in all_files if p.suffix.lower() == ".pdf"]
-    non_pdf_files = [p for p in all_files if p.suffix.lower() != ".pdf"]
-
-    if not all_files:
-        st.warning("No demo documents found.")
-        return
-
-    completion_marker = destination_folder / ".demo_processing_complete"
-
-    if completion_marker.exists():
-        return
-
-    if destination_folder.exists() and any(destination_folder.iterdir()):
-        st.warning(
-            "DEMO BATCH already contains files. "
-            "Automatic processing was skipped to prevent duplication."
+        destination_folder = batches_folder / batch_name
+        completion_marker = (
+            destination_folder / ".demo_processing_complete"
         )
-        return
 
-    if not acquire_source_processing_lock():
-        return
+        if not source_folder.exists():
+            if batch_name == "DEMO BATCH":
+                st.error(
+                    f"Demo source folder not found: {source_folder}"
+                )
+            continue
 
-    try:
-        def demo_worker(reg, *args):
-            result = process_worker(reg, *args)
+        if completion_marker.exists():
+            continue
 
-            destination_folder.mkdir(parents=True, exist_ok=True)
-            completion_marker.write_text(
-                "Demo processing completed.",
-                encoding="utf-8"
+        if destination_folder.exists() and any(
+            destination_folder.iterdir()
+        ):
+            st.warning(
+                f"{batch_name} already contains files. "
+                "Automatic processing was skipped to prevent "
+                "duplication."
+            )
+            continue
+
+        all_files = sorted(
+            [
+                p for p in source_folder.rglob("*")
+                if p.is_file()
+                and p.suffix.lower() in supported_extensions
+                and not p.name.startswith("~$")
+            ],
+            key=lambda p: str(p).lower()
+        )
+
+        if not all_files:
+            if batch_name == "DEMO BATCH":
+                st.warning("No demo documents found.")
+            continue
+
+        pdf_files = [
+            p for p in all_files
+            if p.suffix.lower() == ".pdf"
+        ]
+
+        non_pdf_files = [
+            p for p in all_files
+            if p.suffix.lower() != ".pdf"
+        ]
+
+        if not acquire_source_processing_lock():
+            return
+
+        try:
+
+            def demo_worker(reg, *args):
+                result = process_worker(reg, *args)
+
+                destination_folder.mkdir(
+                    parents=True,
+                    exist_ok=True
+                )
+
+                completion_marker.write_text(
+                    f"{batch_name} processing completed.",
+                    encoding="utf-8"
+                )
+
+                return result
+
+            started = start_job(
+                "process",
+                f"Processing {batch_name} documents",
+                demo_worker,
+                pdf_files,
+                non_pdf_files,
+                destination_folder,
+                batch_name,
+                len(all_files),
+                0,
             )
 
-            return result
+            if not started:
+                release_source_processing_lock()
+                st.info(
+                    "Another processing job is already running."
+                )
 
-        started = start_job(
-            "process",
-            "Processing fictional demo documents",
-            demo_worker,
-            pdf_files,
-            non_pdf_files,
-            destination_folder,
-            batch_name,
-            len(all_files),
-            0,
-        )
+            return
 
-        if not started:
+        except Exception:
             release_source_processing_lock()
-            st.info("Another processing job is already running.")
-
-    except Exception:
-        release_source_processing_lock()
-        raise
+            raise
