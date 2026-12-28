@@ -1,6 +1,9 @@
 streamlit
 pandas
+numpy
 pypdf
 PyMuPDF
 python-docx
 openpyxl
+pytesseract
+Pillow
