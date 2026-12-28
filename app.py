@@ -2705,9 +2705,25 @@ def render_process_result(res):
     st.header("Processed Folder Structure")
     phase_2_step_11_display_pdf_tree(Path(res["destination"]))
 
+# ============================================================
+# DEMO SOURCE FOLDER
+# ============================================================
 
+DEMO_SOURCE_FOLDER = (
+    Path(__file__).resolve().parent
+    / "parcel_demo_data"
+    / "DEMO_SOURCE"
+)
+from demo_mode import run_demo_if_enabled
+
+run_demo_if_enabled(
+    _process_worker,
+    acquire_source_processing_lock,
+    SEPARATE_BATCHES_FOLDER,
+)
 # Shown on every page: live progress while running, then the result message.
 render_job_banner()
+
 
 # ============================================================
 # PROCESS SOURCE FOLDER
