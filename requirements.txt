@@ -2,3 +2,4 @@ streamlit
 pandas
 pypdf
 PyMuPDF
+python-docx
