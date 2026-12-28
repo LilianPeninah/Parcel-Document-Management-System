@@ -3,3 +3,4 @@ pandas
 pypdf
 PyMuPDF
 python-docx
+openpyxl
