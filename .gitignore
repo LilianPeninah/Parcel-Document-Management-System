@@ -1,0 +1,44 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Local databases and caches
+*.sqlite
+*.sqlite3
+*.db
+*.lock
+
+# Private parcel documents and archives
+PARCEL_DOCUMENT_SYSTEM/CLIENT PACKAGES/
+PARCEL_DOCUMENT_SYSTEM/MASTERS/
+PARCEL_DOCUMENT_SYSTEM/SEPARATE BATCHES/
+PARCEL_DOCUMENT_SYSTEM/CORRUPTED FILES/
+Separate_Batches/
+Masters/
+SEPARATE BATCHES/
+Corrupted_Files/
+
+# Local processing history and debugging
+source_processing_history.json
+invoice_ocr_inspection.png
+plot_detection_problems.txt
+blanks.txt
+PARCEL_DOCUMENT_SYSTEM/ui_state.json
+
+# Logs and reports
+logs/
+reports/
+*.log
+
+# Secrets
+.env
+.env.*
+
+# Temporary files
+*.tmp
+.DS_Store
+Thumbs.db
