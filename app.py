@@ -1373,6 +1373,40 @@ try:
 except Exception:
     _LINK_COLUMNS = {}      # older Streamlit: plain links are shown
  
+
+def is_cloud_mode():
+    """Enable cloud-only document viewing through Streamlit Secrets."""
+    try:
+        return str(st.secrets.get("CLOUD_MODE", "false")).lower() == "true"
+    except Exception:
+        return False
+
+
+def render_cloud_pdf(path, key_prefix="cloud_pdf"):
+    """Display a PDF in Streamlit Cloud with a download option."""
+    path = Path(path)
+
+    if not path.is_file():
+        st.error(f"Document not found: {path.name}")
+        return
+
+    try:
+        pdf_bytes = path.read_bytes()
+
+        if hasattr(st, "pdf"):
+            st.pdf(pdf_bytes)
+        else:
+            st.warning("Inline PDF viewing is unavailable in this Streamlit version.")
+
+        st.download_button(
+            label=f"Download {path.name}",
+            data=pdf_bytes,
+            file_name=path.name,
+            mime="application/pdf",
+            key=f"{key_prefix}_{hashlib.md5(str(path).encode()).hexdigest()[:10]}",
+        )
+    except (OSError, PermissionError) as error:
+        st.error(f"Could not open {path.name}: {error}")
  
 def _link(label, href):
     return f'<a href="{href}" target="_blank" rel="noopener noreferrer">{label}</a>'
@@ -1424,7 +1458,7 @@ def display_pdf_browser(root_folder, key_prefix):
     files = sorted_pdfs(folder_path)
  
     try:
-        if print_allowed(folder_path):
+        if print_allowed(folder_path) and not is_cloud_mode():
             st.markdown(
                 "🖨️ " + _link("Print whole folder", pdf_url(folder_path, "__print__/"))
                 + " &nbsp;|&nbsp; " + _link("Open as one PDF", pdf_url(folder_path, "__merge__/")),
@@ -1443,23 +1477,40 @@ def display_pdf_browser(root_folder, key_prefix):
         )
  
     chunk = files[(page_number - 1) * page_size: page_number * page_size]
-    rows = []
-    for pdf in chunk:
-        try:
-            rows.append({
-                "File": pdf.stem,
-                "Open": pdf_url(pdf),
-                "Print": pdf_url(pdf, "__print__/") if print_allowed(pdf) else None, 
-            })
-        except ValueError:
-            continue
- 
-    st.dataframe(
-        pd.DataFrame(rows, columns=["File", "Open", "Print"]),
-        column_config=_LINK_COLUMNS or None,
-        use_container_width=True,
-        hide_index=True,
-    )
+
+    if is_cloud_mode():
+        for pdf in chunk:
+            file_id = hashlib.md5(
+                str(pdf).encode()
+            ).hexdigest()[:10]
+
+            with st.expander(f"📄 {pdf.name}"):
+                render_cloud_pdf(
+                    pdf,
+                    key_prefix=f"{key_prefix}_{file_id}"
+                )
+
+    else:
+        rows = []
+        for pdf in chunk:
+            try:
+                rows.append({
+                    "File": pdf.stem,
+                    "Open": pdf_url(pdf),
+                    "Print": (
+                        pdf_url(pdf, "__print__/")
+                        if print_allowed(pdf) else None
+                    ),
+                })
+            except ValueError:
+                continue
+
+        st.dataframe(
+            pd.DataFrame(rows, columns=["File", "Open", "Print"]),
+            column_config=_LINK_COLUMNS or None,
+            use_container_width=True,
+            hide_index=True,
+        )
 
 
 
@@ -1472,7 +1523,7 @@ def _render_folder_files(folder, root, key_prefix):
     if not files:
         return
 
-    if print_allowed(folder):
+    if print_allowed(folder) and not is_cloud_mode():
         try:
             st.markdown(
                 "🖨️ " + _link("Print whole folder", pdf_url(folder, "__print__/"))
@@ -1486,53 +1537,119 @@ def _render_folder_files(folder, root, key_prefix):
     if len(files) <= FILES_INLINE_LIMIT:
         for item in files:
             col1, col2, col3 = st.columns([5, 1, 1])
-            
+
             with col1:
                 display_name = (
                     item.name
                     if item.stem == item.parent.name
                     else item.relative_to(root).as_posix()
                 )
+                st.write(f"📄 {display_name}")
 
-                st.write(f"📄 {display_name}")   
+            file_id = hashlib.md5(
+                str(item).encode()
+            ).hexdigest()[:10]
+
             try:
                 with col2:
-                    st.markdown(_link("Open", pdf_url(item)), unsafe_allow_html=True)
+                    if is_cloud_mode():
+                        if st.button(
+                            "Open",
+                            key=f"{key_prefix}_open_{file_id}"
+                        ):
+                            st.session_state[f"view_pdf_{file_id}"] = True
+                    else:
+                        st.markdown(
+                            _link("Open", pdf_url(item)),
+                            unsafe_allow_html=True
+                        )
+
                 with col3:
                     if print_allowed(item):
-                        st.markdown(_link("Print", pdf_url(item, "__print__/")),
-                                    unsafe_allow_html=True)
+                        if not is_cloud_mode():
+                            st.markdown(
+                                _link("Print", pdf_url(item, "__print__/")),
+                                unsafe_allow_html=True
+                            )
+
             except (PermissionError, OSError, ValueError):
                 st.warning("Cannot open this PDF.")
+
+            if is_cloud_mode():
+                view_key = f"view_pdf_{file_id}"
+                if st.session_state.get(view_key, False):
+                    with st.expander(
+                        f"Viewing: {item.name}",
+                        expanded=True
+                    ):
+                        render_cloud_pdf(item, key_prefix=key_prefix)
+
         return
 
     # ---- large folder (e.g. 139 with 966 PDFs): one paginated table ----
     rel = folder.relative_to(root).as_posix() or "root"
     pages = -(-len(files) // FILES_PER_PAGE)
     page = 1
+
     if pages > 1:
         page = st.number_input(
-            f"Page (1-{pages})", min_value=1, max_value=pages, value=1, step=1,
+            f"Page (1-{pages})",
+            min_value=1,
+            max_value=pages,
+            value=1,
+            step=1,
             key=f"{key_prefix}_{rel}_page",
         )
 
-    rows = []
-    for pdf in files[(page - 1) * FILES_PER_PAGE: page * FILES_PER_PAGE]:
-        try:
-            rows.append({
-                "File": pdf.stem,
-                "Open": pdf_url(pdf),
-                "Print": pdf_url(pdf, "__print__/") if print_allowed(pdf) else None,
-            })
-        except ValueError:
-            continue
+    chunk = files[(page - 1) * FILES_PER_PAGE: page * FILES_PER_PAGE]
 
-    st.dataframe(
-        pd.DataFrame(rows, columns=["File", "Open", "Print"]),
-        column_config=_LINK_COLUMNS or None,
-        use_container_width=True,
-        hide_index=True,
-    )
+    if is_cloud_mode():
+        for pdf in chunk:
+            file_id = hashlib.md5(
+                str(pdf).encode()
+            ).hexdigest()[:10]
+
+            if st.button(
+                f"Open: {pdf.name}",
+                key=f"{key_prefix}_large_open_{file_id}"
+            ):
+                st.session_state[
+                    f"view_large_pdf_{file_id}"
+                ] = True
+
+            if st.session_state.get(
+                f"view_large_pdf_{file_id}", False
+            ):
+                with st.expander(
+                    f"Viewing: {pdf.name}",
+                    expanded=True
+                ):
+                    render_cloud_pdf(
+                        pdf,
+                        key_prefix=f"{key_prefix}_{file_id}"
+                    )
+    else:
+        rows = []
+        for pdf in chunk:
+            try:
+                rows.append({
+                    "File": pdf.stem,
+                    "Open": pdf_url(pdf),
+                    "Print": (
+                        pdf_url(pdf, "__print__/")
+                        if print_allowed(pdf) else None
+                    ),
+                })
+            except ValueError:
+                continue
+
+        st.dataframe(
+            pd.DataFrame(rows, columns=["File", "Open", "Print"]),
+            column_config=_LINK_COLUMNS or None,
+            use_container_width=True,
+            hide_index=True,
+        )
+
 
 
 def phase_2_step_11_display_pdf_tree(root_folder):
