@@ -1,16 +1,32 @@
-
 # Python
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
 env/
+ENV/
+env.bak/
+venv.bak/
+
+# Python build and distribution
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+.Python
+*.manifest
+*.spec
 
 # Local databases and caches
 *.sqlite
 *.sqlite3
 *.db
 *.lock
+.cache/
+.pytest_cache/
+.mypy_cache/
 
 # Private parcel documents and archives
 PARCEL_DOCUMENT_SYSTEM/CLIENT PACKAGES/
@@ -33,12 +49,41 @@ PARCEL_DOCUMENT_SYSTEM/ui_state.json
 logs/
 reports/
 *.log
+pip-log.txt
 
 # Secrets
 .env
 .env.*
+.envrc
+.streamlit/secrets.toml
+.pypirc
 
 # Temporary files
 *.tmp
+tempCodeRunnerFile.py
 .DS_Store
 Thumbs.db
+
+# IDE settings
+.vscode/
+.idea/
+.spyderproject
+.spyproject
+
+# Jupyter
+.ipynb_checkpoints
+
+# Testing and coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+nosetests.xml
+
+# Other tool caches
+.ruff_cache/
+.pyre/
+.pytype/
+.dmypy.json
