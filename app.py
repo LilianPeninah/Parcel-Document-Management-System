@@ -2718,7 +2718,10 @@ from demo_mode import run_demo_if_enabled
 
 run_demo_if_enabled(
     _process_worker,
+    start_job,
     acquire_source_processing_lock,
+    release_source_processing_lock,
+    DEMO_SOURCE_FOLDER,
     SEPARATE_BATCHES_FOLDER,
 )
 # Shown on every page: live progress while running, then the result message.
