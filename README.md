@@ -65,11 +65,12 @@ Users can open stored batches, inspect organized documents and view PDFs through
 ## 5. System Folder Structure
 The application uses a structured directory arrangement.
 PARCEL_DOCUMENT_SYSTEM/
-│
+
+
 ├── MASTERS/
 │   └── Master document collections
 
-│
+
 ├── SEPARATE BATCHES/
 
 │   ├── DEMO BATCH/
@@ -77,7 +78,8 @@ PARCEL_DOCUMENT_SYSTEM/
 │   ├── north/
 │   ├── west/
 │   └── south/
-│
+
+
 ├── CORRUPTED FILES/
 │
 └── read_cache.sqlite
