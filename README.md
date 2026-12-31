@@ -68,8 +68,10 @@ PARCEL_DOCUMENT_SYSTEM/
 │
 ├── MASTERS/
 │   └── Master document collections
+
 │
 ├── SEPARATE BATCHES/
+
 │   ├── DEMO BATCH/
 │   ├── east/
 │   ├── north/
@@ -79,6 +81,7 @@ PARCEL_DOCUMENT_SYSTEM/
 ├── CORRUPTED FILES/
 │
 └── read_cache.sqlite
+
 Demo source documents are maintained separately:
 parcel_demo_data/
 │
